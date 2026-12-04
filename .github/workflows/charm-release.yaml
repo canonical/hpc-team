@@ -1,0 +1,122 @@
+# Copyright 2026 Canonical Ltd.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: Charm release
+
+on:
+  workflow_call:
+    inputs:
+      charm-name:
+        description: Name of the charm to publish
+        type: string
+        required: true
+      charm-path:
+        description: Path to the charm directory to pack and upload
+        type: string
+        default: .
+      runners:
+        description: JSON object mapping architecture names to GitHub runner labels
+        type: string
+        default: '{"amd64":"ubuntu-26.04"}'
+      stage-commands:
+        description: Commands to prepare the charm before upload
+        type: string
+        default: ""
+      built-charm-path:
+        description: >-
+          Path to one or more pre-built charms as comma-separated values,
+          passed verbatim to upload-charm. When set, the charm is not packed
+          by upload-charm.
+        type: string
+        default: ""
+      channel:
+        description: Charmhub channel to publish to, computed from the git ref when empty
+        type: string
+        default: ""
+      tag-prefix:
+        description: Prefix for the release git tag, empty for unprefixed tags
+        type: string
+        default: ""
+      destructive-mode:
+        description: Pack directly on the runner instead of in a managed LXD instance
+        type: boolean
+        default: true
+      just-channel:
+        description: Snap channel of just
+        type: string
+        default: latest/stable
+      charmcraft-channel:
+        description: Snap channel of charmcraft used to pack the charm
+        type: string
+        default: latest/stable
+      uv-channel:
+        description: Snap channel of uv used by the stage commands
+        type: string
+        default: latest/stable
+      lxd-channel:
+        description: Snap channel of LXD used when destructive-mode is false
+        type: string
+        default: 5.21/stable
+    secrets:
+      CHARMHUB_TOKEN:
+        required: true
+        description: Charmhub credentials exported from `charmcraft login --export`
+
+jobs:
+  prepare:
+    name: Prepare architecture matrix
+    runs-on: ubuntu-26.04
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        env:
+          ARCHITECTURES: ${{ inputs.runners || '{"amd64":"ubuntu-26.04"}' }}
+        run: |
+          matrix=$(jq -c '
+            if type != "object" or length == 0 then
+              error("runners must be a non-empty JSON object")
+            else
+              {include: [to_entries[] | {architecture: .key, runner: .value}]}
+            end
+          ' <<<"$ARCHITECTURES")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Release ${{ inputs.charm-name }} (${{ matrix.architecture }})
+    needs:
+      - prepare
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Publish charm
+        uses: canonical/hpc-team/.github/actions/publish-charm@main
+        with:
+          charm-path: ${{ inputs.charm-path }}
+          stage-commands: ${{ inputs.stage-commands }}
+          built-charm-path: ${{ inputs.built-charm-path }}
+          channel: ${{ inputs.channel }}
+          tag-prefix: ${{ inputs.tag-prefix }}
+          destructive-mode: ${{ inputs.destructive-mode }}
+          just-channel: ${{ inputs.just-channel }}
+          charmcraft-channel: ${{ inputs.charmcraft-channel }}
+          uv-channel: ${{ inputs.uv-channel }}
+          lxd-channel: ${{ inputs.lxd-channel }}
+          credentials: ${{ secrets.CHARMHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}

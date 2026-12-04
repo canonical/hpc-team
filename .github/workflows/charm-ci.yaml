@@ -1,0 +1,166 @@
+# Copyright 2026 Canonical Ltd.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: Charm CI
+
+on:
+  workflow_call:
+    inputs:
+      setup-commands:
+        description: >-
+          Commands to install additional repo-specific tools or override the
+          pinned tool versions, run after the toolchain is installed in each
+          job. Also forwarded to the static checks.
+        type: string
+        default: ""
+      free-disk-space:
+        description: >-
+          Remove preinstalled SDKs and toolchains (Java, Haskell, .NET,
+          Swift, Boost, and the runner tool cache) at the start of the
+          integration tests. Disable for repos whose tests need them.
+        type: boolean
+        default: true
+      just-channel:
+        description: Snap channel of just
+        type: string
+        default: latest/stable
+      ci-runner:
+        description: Runner label for the unit-test and matrix-preparation jobs
+        type: string
+        default: ubuntu-26.04
+      paths:
+        description: Glob patterns for Charmcraft project files
+        type: string
+        default: charmcraft.yaml
+      runners:
+        description: JSON object mapping architecture names to GitHub runner labels
+        type: string
+        default: '{"amd64":"ubuntu-26.04","arm64":"ubuntu-26.04-arm"}'
+      provider:
+        description: Juju provider used for the integration tests
+        type: string
+        default: lxd
+      lxd-channel:
+        description: Snap channel of the LXD used for the integration tests
+        type: string
+        default: 5.21/stable
+      juju-channel:
+        description: Snap channel of the Juju CLI used for the integration tests
+        type: string
+        default: 3.6/stable
+      charmcraft-channel:
+        description: Snap channel of charmcraft used by the checks, unit, and integration jobs
+        type: string
+        default: latest/stable
+      uv-channel:
+        description: Snap channel of uv used by the checks, unit, and integration jobs
+        type: string
+        default: latest/stable
+    outputs:
+      matrix:
+        description: Charm and architecture matrix for dependent jobs
+        value: ${{ jobs.prepare.outputs.matrix }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Qualified canonical/hpc-team refs are required here: `./` action paths
+  # resolve against the caller's checkout, which breaks cross-repo consumers.
+  checks:
+    name: Checks
+    uses: canonical/hpc-team/.github/workflows/charmed-hpc-ci-v2.yaml@main
+    with:
+      setup-commands: |
+        sudo snap install astral-uv --classic --channel "${{ inputs.uv-channel }}"
+        sudo snap install charmcraft --classic --channel "${{ inputs.charmcraft-channel }}"
+        ${{ inputs.setup-commands }}
+      just-channel: ${{ inputs.just-channel }}
+      run-test: false
+
+  unit:
+    name: Unit tests
+    runs-on: ${{ inputs.ci-runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install just
+        run: sudo snap install just --classic --channel "${{ inputs.just-channel }}"
+      - name: Install uv
+        run: sudo snap install astral-uv --classic --channel "${{ inputs.uv-channel }}"
+      - name: Install charmcraft
+        run: sudo snap install charmcraft --classic --channel "${{ inputs.charmcraft-channel }}"
+      - if: inputs.setup-commands != ''
+        run: ${{ inputs.setup-commands }}
+      - run: just unit
+
+  prepare:
+    name: Prepare test matrix
+    runs-on: ${{ inputs.ci-runner }}
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      architectures: ${{ steps.architectures.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: matrix
+        uses: canonical/hpc-team/.github/actions/charmcraft-matrix@main
+        with:
+          paths: ${{ inputs.paths }}
+          runners: ${{ inputs.runners }}
+      - id: architectures
+        env:
+          MATRIX: ${{ steps.matrix.outputs.matrix }}
+        run: |
+          matrix=$(jq -c '
+            .include | unique_by(.architecture, .runner) |
+            map(del(."charm", ."charm-path")) | {include: .}
+          ' <<<"$MATRIX")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  integration:
+    name: Integration tests (${{ matrix.architecture }})
+    needs:
+      - checks
+      - unit
+      - prepare
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.architectures) }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Free disk space
+        if: inputs.free-disk-space
+        run: |
+          sudo rm -rf /usr/lib/jvm
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/local/.ghcup
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/share/swift
+          sudo rm -rf /usr/local/share/boost
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install just
+        run: sudo snap install just --classic --channel "${{ inputs.just-channel }}"
+      - name: Install uv
+        run: sudo snap install astral-uv --classic --channel "${{ inputs.uv-channel }}"
+      - name: Install charmcraft
+        run: sudo snap install charmcraft --classic --channel "${{ inputs.charmcraft-channel }}"
+      - name: Set up operator environment
+        uses: charmed-kubernetes/actions-operator@d8217ad61c15f746727a9d41563c13e9b9fe56e3 # main
+        with:
+          provider: ${{ inputs.provider }}
+          lxd-channel: ${{ inputs.lxd-channel }}
+          juju-channel: ${{ inputs.juju-channel }}
+      - if: inputs.setup-commands != ''
+        run: ${{ inputs.setup-commands }}
+      - run: just integration
