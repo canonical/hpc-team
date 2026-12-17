@@ -31,8 +31,10 @@ A collection of agent skills for Charmed HPC development workflows.
 | [`create-charm-terraform-module`](create-charm-terraform-module/SKILL.md) | Create or review Terraform modules for individual Juju charms following the CC008 Charm Terraform Standards specification. Use when writing, validating, or restructuring a charm-level Terraform module that uses the Terraform Juju provider. |
 | [`create-charmed-hpc-justfile`](create-charmed-hpc-justfile/SKILL.md) | Create or review justfiles for Charmed HPC repositories following the UHPC011 Common justfile format specification. Use when writing, validating, or restructuring a justfile that must conform to the Charmed HPC standard. |
 | [`create-juju-integration-interface-readme`](create-interface-readme/SKILL.md) | Create README files for standalone Juju integration interface implementation packages and libraries. Use when writing, reviewing, or generating a README for an interface library package that implements a provider/requirer pattern for Juju charm relations. |
+| [`develop-bulk-ops`](develop-bulk-ops/SKILL.md) | Develop and maintain the bulk repository operations tool at scripts/bulk-ops/bulk-ops.py in the hpc-team repository. Use when editing bulk-ops.py or its repository sets, adding or changing CLI flags, subcommands, output format, or exit codes, or fixing a bug in the tool itself. |
 | [`migrate-charm-to-26-04`](migrate-charm-to-26-04/SKILL.md) | Migrate a Juju charm (or monorepo of charms) from an Ubuntu 24.04 base to the Ubuntu 26.04 (Resolute) base. Use this when the user wants to upgrade a charm's charmcraft.yaml base, Python version, CI workflows, test dependencies, and documentation, and verify the juju snap/controller versions required for 26.04. |
 | [`jubilant-bdd-migration`](jubilant-bdd-migration/SKILL.md) | Migrate an existing Juju charm repo's pytest integration tests to Behavior-Driven Development (BDD) by authoring YAML test plans with gherkinator that generate Gherkin feature files backed by pytest-jubilant-bdd's reusable step handlers. Use when asked to "migrate tests to BDD", "convert to Gherkin", "use pytest-jubilant-bdd", or to Gherkin-ize jubilant-based integration tests in a charm repo (for example, slurm-charms, filesystem-charms, sssd-operator). Do NOT use for the pytest-jubilant-bdd plugin's own unit tests. |
+| [`run-bulk-ops`](run-bulk-ops/SKILL.md) | Run a bulk change campaign across Charmed HPC repositories with scripts/bulk-ops/bulk-ops.py from the hpc-team repository: clone the repository set, apply a change with exec, push branches to forks and open pull requests, then check status and merge. Use when asked to apply a change across many repositories, open bulk pull requests, or review and merge an existing campaign. |
 | [`setup-charm-monorepo`](setup-charm-monorepo/SKILL.md) | Set up a charm monorepo with a scripts/repository.py CLI tool and a UHPC011-compliant justfile. Use when scaffolding or reviewing a monorepo repository that uses uv workspaces, repository.py for tooling, and just as the developer entry point. |
 
 ---
@@ -67,6 +69,16 @@ Refer to [create-interface-readme/SKILL.md](create-interface-readme/SKILL.md) fo
 
 Invoke this skill when you need to write or generate a README for an interface library package that implements a provider/requirer pattern for Juju charm relations. Ask the user if they do not provide a package name or directory when loading this skill.
 
+### develop-bulk-ops
+
+Develops and maintains the bulk repository operations tool at `scripts/bulk-ops/bulk-ops.py` in this repository. The tool applies a change, inspects, or merges pull requests across the repository sets in `scripts/bulk-ops/repos/`; `scripts/bulk-ops/README.md` is the user documentation and the contract. The skill covers the ground rules (standard library only, stable CLI), the load-bearing implementation details, output conventions, validation steps, and live-testing guardrails.
+
+Refer to [develop-bulk-ops/SKILL.md](develop-bulk-ops/SKILL.md) for the full invariant list and validation workflow.
+
+#### When to use
+
+Invoke this skill when editing `bulk-ops.py`, adding or changing its CLI flags, subcommands, output format, exit codes, or repository sets, or when fixing a bug in the tool itself. Do not use it to run a bulk change campaign; use `run-bulk-ops` for that.
+
 ### jubilant-bdd-migration
 
 Convert an existing charm repo's existing pytest integration tests (written with `jubilant`) into Gherkin feature files backed by `pytest-jubilant-bdd`. The workflow is driven by `gherkinator`: test plans are authored once as structured YAML, validated against a strict schema, and transpiled into `.feature` files that the BDD framework executes.
@@ -86,6 +98,16 @@ Refer to [migrate-charm-to-26-04/SKILL.md](migrate-charm-to-26-04/SKILL.md) for 
 #### When to use
 
 Invoke this skill when the user wants to upgrade a charm's `charmcraft.yaml` base, Python version, CI workflows, test dependencies, and documentation to the Ubuntu 26.04 (Resolute) base, and to verify the juju snap/controller versions required for 26.04.
+
+### run-bulk-ops
+
+Runs a bulk change campaign across Charmed HPC repositories with `scripts/bulk-ops/bulk-ops.py`: clone the repository set, apply a change on a branch in each clone with `exec`, preview with `push --dry-run`, then push to forks and open or update the pull requests, and finally inspect and merge with `status` and `merge`.
+
+Refer to [run-bulk-ops/SKILL.md](run-bulk-ops/SKILL.md) for the full campaign workflow, pull request body handling, and re-run semantics.
+
+#### When to use
+
+Invoke this skill when asked to apply a change across many repositories, open bulk pull requests, or review and merge an existing campaign. Do not use it when developing or debugging `bulk-ops.py` itself; use `develop-bulk-ops` for that.
 
 ### setup-charm-monorepo
 
