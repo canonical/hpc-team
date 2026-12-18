@@ -43,12 +43,7 @@ jobs:
           JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
           # GitHub login -> JIRA accountId (JIRA Cloud). To get an accountId:
           #   curl -u EMAIL:TOKEN "https://YOUR-SITE.atlassian.net/rest/api/3/user/search?query=NAME"
-          GITHUB_TO_JIRA: '{"benschwaller": "ben.schwaller",
-                            "jedel1043": "julian.espina",
-                            "NucciTheBoss": "jason.nucciarone",
-                            "dsloanm": "dominic.sloanmurphy",
-                            "AshleyCliff": "ashley.cliff"
-                          }'
+          GITHUB_TO_JIRA: ${{ secrets.JIRA_USER_MAP }}
           FIRST_REVIEWER_ONLY: "false"
           GITHUB_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
