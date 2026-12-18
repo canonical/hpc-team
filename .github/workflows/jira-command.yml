@@ -46,8 +46,8 @@ jobs:
           GITHUB_TO_JIRA: '{"benschwaller": "ben.schwaller",
                             "jedel1043": "julian.espina",
                             "NucciTheBoss": "jason.nucciarone",
-                            "dsloanm": "Dominic Sloan-Murphy",
-                            "AshleyCliff": "Ashley Cliff"
+                            "dsloanm": "dominic.sloanmurphy",
+                            "AshleyCliff": "ashley.cliff"
                           }'
           FIRST_REVIEWER_ONLY: "false"
           GITHUB_TOKEN: ${{ github.token }}
