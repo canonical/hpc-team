@@ -45,9 +45,9 @@ jobs:
           #   curl -u EMAIL:TOKEN "https://YOUR-SITE.atlassian.net/rest/api/3/user/search?query=NAME"
           GITHUB_TO_JIRA: '{"benschwaller": "ben.schwaller",
                             "jedel1043": "julian.espina",
-                            "nuccitheboss": "jason.nucciarone",
+                            "NucciTheBoss": "jason.nucciarone",
                             "dsloanm": "Dominic Sloan-Murphy",
-                            "AshleyCliff": "Ashley Cliff",
+                            "AshleyCliff": "Ashley Cliff"
                           }'
           FIRST_REVIEWER_ONLY: "false"
           GITHUB_TOKEN: ${{ github.token }}
